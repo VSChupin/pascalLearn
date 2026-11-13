@@ -30,35 +30,46 @@ FormatSettings.ShortDateFormat := 'dd.MM.yyyy';
     strPrice := FormatFloat('#0.00', price_rub);
     writeln('Введена цена бумаги с учетом НКД: ', strPrice);
 // расcчитываем расход
-    broker := price_rub * 0.05 / 100; 
+    // комиссия брокера
+    broker := price_rub * 0.15 / 100; 
+    // комиссия биржи
     burse :=  price_rub * 0.01 / 100;
+
+    // расход на покупку
     cost_rub := price_rub + broker + burse; 
     strMinus := FormatFloat('#0.00', cost_rub);
     writeln(''); 
     writeln('Расходы на покупку, с учетом комиссий биржи и брокера = ', strMinus);
+
 // расcчитываем сумму к погашению 
     writeln('------------------------------------');
     writeln('*Расcчитаем сумму к погашению..*');
     writeln('------------------------------------');
+
     writeln('Укажите день, месяц, год покупки, в формате ДД-ММ-ГГГГ : ');
     readln(strDate1);
+    date1 := StrToDate(strDate1);
+
     writeln('Укажите день, месяц, год погашения, в формате ДД-ММ-ГГГГ : ');
     readln(strDate2);
-    date1 := StrToDate(strDate1);
     date2 := StrToDate(strDate2);
+
     days := DaysBetween(date1, date2);
     writeln('');
     strDays := FormatFloat('#0', days);  
     writeln('Количество дней владения бумагой: ', strDays);
+
     writeln('');
     writeln('Укажите номинал:');
     nominal_rub:= 0;
     readln(nominal_rub);
+
     writeln('Укажите размер купона и количество выплат в год:');
     readln(couponValue);
     readln(period);
+
     coupons_rub := couponValue * (days / 365 * period);
-    couponsWithNDFL := (coupons_rub - (coupons_rub * 13 / 100)) + nominal_rub; 
+    couponsWithNDFL := coupons_rub  + nominal_rub; 
     strPlus := FormatFloat('#0.00', couponsWithNDFL);
     writeln('');  
     writeln('Сумма к погашению = ',strPlus);
