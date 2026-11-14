@@ -1,94 +1,207 @@
-// программа должна рассчитать чистую доходность по облигации к погашению.
 program invest;
-uses DateUtils, SysUtils;
+
+{$mode objfpc}
+{$H+}
+{$codepage utf8}
+
+uses
+  SysUtils, DateUtils;
+
+const
+  BrokerRate = 0.15;    // Комиссия брокера, %
+  ExchangeRate = 0.10;  // Комиссия биржи, %
+
 var
-result, nominal_rub, period, days: real;
-dohod, raznica, couponsWithNDFL, price_rub, coupons_rub, cost_rub, broker, burse, couponValue: real;
-strRazn, strDays,strDate1, strDate2, strDohod, strPrice, strPlus, strMinus: string;
-date1, date2: TDate;
-// функция вычисляет количество дней между датами
-function DaysBetween(date1, date2: TDate): real;
+  Fmt: TFormatSettings;
+
+  PurchaseDate, MaturityDate: TDateTime;
+  HoldingDays, CouponCount: Integer;
+
+  CleanPrice, AccruedInterest: Double;
+  Nominal, CouponValue: Double;
+
+  PriceWithNKD: Double;
+  BrokerFee, ExchangeFee, TotalFees: Double;
+  PurchaseCost, CouponTotal, TotalReceipts: Double;
+  Profit, TotalYield, AnnualYield: Double;
+
+function ReadNonNegative(const Prompt: string): Double;
+var
+  S: string;
+  Value: Double;
 begin
-  result := Trunc(Abs(date2 - date1));
+  repeat
+    Write(Prompt);
+    ReadLn(S);
+
+    // Принимаем и точку, и запятую.
+    S := StringReplace(Trim(S), ',', '.', [rfReplaceAll]);
+
+    if TryStrToFloat(S, Value, Fmt) then
+      if Value >= 0 then
+      begin
+        Result := Value;
+        Exit;
+      end;
+
+    WriteLn('Ошибка: введите число не меньше нуля.');
+  until False;
 end;
-// ТЕЛО ПРОГРАММЫ 
+
+function ReadCouponCount: Integer;
+var
+  S: string;
+  Value: Integer;
 begin
-FormatSettings.ShortDateFormat := 'dd.MM.yyyy';
-// Общая справка
-    writeln('               Программа раcсчитает чистую годовую доходность по облигациям              ');
-    writeln('------------------------------------');
-    writeln('"Расчет доходности облигации к погашению происходит в 3 этапа:');
-    writeln('1. Расчет расходов');
-    writeln('2. Расчет суммы к погашению');
-    writeln('3. Расчет доходности к погашению"'); 
-    writeln('------------------------------------');
-    writeln('*Начнем с расчета расходов..*');
-    writeln('------------------------------------');
-    writeln('Введите цену (в ВТБ цена учитывает НКД):');
-// вводим цену
-    readln(price_rub);
-    strPrice := FormatFloat('#0.00', price_rub);
-    writeln('Введена цена бумаги с учетом НКД: ', strPrice);
-// расcчитываем расход
-    // комиссия брокера
-    broker := price_rub * 0.15 / 100; 
-    // комиссия биржи
-    burse :=  price_rub * 0.01 / 100;
+  repeat
+    Write('Количество будущих купонных выплат: ');
+    ReadLn(S);
 
-    // расход на покупку
-    cost_rub := price_rub + broker + burse; 
-    strMinus := FormatFloat('#0.00', cost_rub);
-    writeln(''); 
-    writeln('Расходы на покупку, с учетом комиссий биржи и брокера = ', strMinus);
+    if TryStrToInt(Trim(S), Value) then
+      if Value >= 0 then
+      begin
+        Result := Value;
+        Exit;
+      end;
 
-// расcчитываем сумму к погашению 
-    writeln('------------------------------------');
-    writeln('*Расcчитаем сумму к погашению..*');
-    writeln('------------------------------------');
+    WriteLn('Ошибка: введите целое число не меньше нуля.');
+  until False;
+end;
 
-    writeln('Укажите день, месяц, год покупки, в формате ДД-ММ-ГГГГ : ');
-    readln(strDate1);
-    date1 := StrToDate(strDate1);
+function ReadDateValue(const Prompt: string): TDateTime;
+var
+  S: string;
+  Value: TDateTime;
+begin
+  repeat
+    Write(Prompt);
+    ReadLn(S);
 
-    writeln('Укажите день, месяц, год погашения, в формате ДД-ММ-ГГГГ : ');
-    readln(strDate2);
-    date2 := StrToDate(strDate2);
-
-    days := DaysBetween(date1, date2);
-    writeln('');
-    strDays := FormatFloat('#0', days);  
-    writeln('Количество дней владения бумагой: ', strDays);
-
-    writeln('');
-    writeln('Укажите номинал:');
-    nominal_rub:= 0;
-    readln(nominal_rub);
-
-    writeln('Укажите размер купона и количество выплат в год:');
-    readln(couponValue);
-    readln(period);
-
-    coupons_rub := couponValue * (days / 365 * period);
-    couponsWithNDFL := coupons_rub  + nominal_rub; 
-    strPlus := FormatFloat('#0.00', couponsWithNDFL);
-    writeln('');  
-    writeln('Сумма к погашению = ',strPlus);
-//расчитываем доходность к погашению;
-writeln('------------------------------------');
-writeln('*Расcчитываем итоговую доходность к погашению..*');
-writeln('------------------------------------');
-raznica := couponsWithNDFL - cost_rub;
-strRazn := FormatFloat('#0.00', raznica);
-if raznica <= 0 then
+    if TryStrToDate(Trim(S), Value, Fmt) then
     begin
-    writeln('');
-    writeln ('облигация убыточна, не рекомендуется к покупке');
+      Result := Value;
+      Exit;
     end;
-if raznica > 0 then
-    begin
-    dohod := (raznica * 100 / cost_rub / days * 365);
-    strDohod := FormatFloat('#0.00', dohod);
-    writeln('Разница суммы погашения и расходов на момент покупки : ',strRazn);
-    writeln('За ',strDays,' дней, доходность составит около ',strDohod,'% годовых');
-    end
+
+    WriteLn(
+      'Ошибка: используйте формат ДД.ММ.ГГГГ, например 13.11.2026.'
+    );
+  until False;
+end;
+
+function Money(const Value: Double): string;
+begin
+  Result := FormatFloat('0.00', Value, Fmt);
+end;
+
+begin
+  Fmt := DefaultFormatSettings;
+  Fmt.ShortDateFormat := 'dd.mm.yyyy';
+  Fmt.DateSeparator := '.';
+  Fmt.DecimalSeparator := '.';
+
+  WriteLn('Расчет простой доходности облигации к погашению');
+  WriteLn('--------------------------------------------------');
+  WriteLn('Все суммы вводятся в рублях на одну облигацию.');
+  WriteLn('Комиссия брокера: ', Money(BrokerRate), '%');
+  WriteLn('Комиссия биржи:   ', Money(ExchangeRate), '%');
+  WriteLn('Комиссии начисляются на цену покупки с НКД.');
+  WriteLn('НДФЛ в этом расчете не учитывается.');
+  WriteLn;
+
+  PurchaseDate := ReadDateValue('Дата покупки (ДД.ММ.ГГГГ): ');
+
+  repeat
+    MaturityDate := ReadDateValue(
+      'Дата погашения (ДД.ММ.ГГГГ): '
+    );
+
+    if MaturityDate <= PurchaseDate then
+      WriteLn('Ошибка: погашение должно быть позже покупки.');
+  until MaturityDate > PurchaseDate;
+
+  HoldingDays := DaysBetween(MaturityDate, PurchaseDate);
+
+  WriteLn;
+  WriteLn('-------------------- Покупка ---------------------');
+
+  repeat
+    CleanPrice := ReadNonNegative(
+      'Цена покупки БЕЗ НКД, руб.: '
+    );
+
+    AccruedInterest := ReadNonNegative(
+      'НКД при покупке, руб.: '
+    );
+
+    PriceWithNKD := CleanPrice + AccruedInterest;
+
+    if PriceWithNKD <= 0 then
+      WriteLn('Ошибка: цена покупки с НКД должна быть больше нуля.');
+  until PriceWithNKD > 0;
+
+  BrokerFee := PriceWithNKD * BrokerRate / 100;
+  ExchangeFee := PriceWithNKD * ExchangeRate / 100;
+
+  TotalFees := BrokerFee + ExchangeFee;
+  PurchaseCost := PriceWithNKD + TotalFees;
+
+  WriteLn;
+  WriteLn('Цена с НКД: ', Money(PriceWithNKD), ' руб.');
+  WriteLn('Комиссия брокера: ', Money(BrokerFee), ' руб.');
+  WriteLn('Комиссия биржи: ', Money(ExchangeFee), ' руб.');
+  WriteLn('Всего комиссий: ', Money(TotalFees), ' руб.');
+  WriteLn('Итого расходы: ', Money(PurchaseCost), ' руб.');
+
+  WriteLn;
+  WriteLn('--------------- Будущие поступления --------------');
+
+  Nominal := ReadNonNegative(
+    'Сумма погашения облигации, руб.: '
+  );
+
+  CouponValue := ReadNonNegative(
+    'Размер одного купона, руб.: '
+  );
+
+  CouponCount := ReadCouponCount;
+
+  CouponTotal := CouponValue * CouponCount;
+  TotalReceipts := Nominal + CouponTotal;
+
+  Profit := TotalReceipts - PurchaseCost;
+
+  TotalYield := Profit / PurchaseCost * 100;
+  AnnualYield := TotalYield * 365 / HoldingDays;
+
+  WriteLn;
+  WriteLn('------------------- Результат --------------------');
+
+  WriteLn('Дней владения: ', HoldingDays);
+  WriteLn('Расходы с НКД и комиссиями: ',
+    Money(PurchaseCost), ' руб.');
+
+  WriteLn('Количество будущих купонов: ', CouponCount);
+  WriteLn('Сумма будущих купонов: ', Money(CouponTotal), ' руб.');
+  WriteLn('Сумма погашения: ', Money(Nominal), ' руб.');
+  WriteLn('Всего будущих поступлений: ',
+    Money(TotalReceipts), ' руб.');
+
+  WriteLn;
+
+  if Profit > 0 then
+    WriteLn('Прибыль после комиссий: ', Money(Profit), ' руб.')
+  else if Profit < 0 then
+    WriteLn('Убыток с учетом комиссий: ', Money(-Profit), ' руб.')
+  else
+    WriteLn('Прибыль равна нулю.');
+
+  WriteLn('Доходность за весь срок: ', Money(TotalYield), '%');
+  WriteLn('Простая годовая доходность: ', Money(AnnualYield), '%');
+
+  WriteLn;
+  WriteLn('НДФЛ не рассчитывался и не вычитался.');
+  WriteLn('Расчет предполагает одинаковый размер будущих купонов');
+  WriteLn('и погашение указанной суммы в конце срока.');
+  WriteLn('Количество выплат указывайте по купонному календарю.');
 end.
