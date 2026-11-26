@@ -5,11 +5,14 @@ program invest;
 {$codepage utf8}
 
 uses
+  {$IFDEF UNIX}
+  cwstring,
+  {$ENDIF}
   SysUtils, DateUtils;
 
 const
   BrokerRate = 0.15;    // Комиссия брокера, %
-  ExchangeRate = 0.10;  // Комиссия биржи, %
+  ExchangeRate = 0.01;  // Комиссия биржи, %
 
 var
   Fmt: TFormatSettings;
